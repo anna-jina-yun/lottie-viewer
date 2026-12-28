@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>로띠 분해 뷰어</title>
+<meta name="claude:search" content="로띠(Lottie) 파일을 열어 레이어별로 나눠 보는 뷰어. .json과 .lottie 파일을 끌어다 놓고 재생하며, 레이어를 켜고 끄거나 하나만 보고, 키프레임과 에셋, 원본 JSON을 확인한다. Lottie inspector, layer viewer.">
+<meta name="description" content="로띠 파일을 열어 레이어별로 나눠 보고, 하나씩 켜고 끄며 움직임을 확인하는 뷰어">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{color-scheme:light;--ink:#1c2326;--sub:#5d696e;--line:#dde3e4;--bg:#f3f6f6;--card:#fff;--key:#00695f;--soft:#e1f0ed;
+--shape:#1f8a70;--comp:#6a5acd;--image:#c0672b;--text:#2f6fca;--solid:#a8447a;--etc:#7b868a}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:14px/1.5 "Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif}
+button,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:36px;padding:0 12px;cursor:pointer}
+select{appearance:none;-webkit-appearance:none;padding-right:36px;text-overflow:ellipsis;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%235d696e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 14px center}
+select:hover,button:hover{border-color:var(--key)}
+button[aria-pressed=true]{background:var(--soft);border-color:var(--key);color:var(--key)}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--key);outline-offset:2px}
+.main{background:var(--key);border-color:var(--key);color:#fff;font-weight:600}
+header{display:flex;align-items:center;gap:8px;padding:12px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+h1{font-size:17px;margin:0 auto 0 0;white-space:nowrap}
+#empty{flex:1;margin:20px;border:2px dashed #b9c6c7;border-radius:16px;display:grid;place-content:center;justify-items:center;text-align:center;gap:8px;padding:24px}
+#empty h2{font-size:24px;line-height:1.35;margin:0;text-wrap:balance;word-break:keep-all}
+#empty p{margin:0 0 12px;color:var(--sub);max-width:44ch;word-break:keep-all}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#work{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,44%)}
+#left{display:flex;flex-direction:column;min-width:0;min-height:0}
+#info{padding:12px 20px;display:flex;flex-wrap:wrap;gap:2px 14px;align-items:center;color:var(--sub);font-size:13px}
+#info strong,#files{color:var(--ink);font-size:14px;max-width:100%}
+#info strong{overflow-wrap:anywhere}
+#stage{flex:1;min-height:0;margin:0 20px;border-radius:12px;border:1px solid var(--line);overflow:hidden;position:relative}
+#stage[data-bg=grid]{background:repeating-conic-gradient(#e6eaea 0 25%,#fff 0 50%) 0 0/20px 20px}
+#stage[data-bg=white]{background:#fff}#stage[data-bg=dark]{background:#1c2326}
+#anim{position:absolute;inset:12px}
+#bar{padding:12px 20px 16px;display:grid;gap:10px}
+#bar .row{justify-content:flex-start;align-items:center}
+#seek{width:100%;accent-color:var(--key);margin:0;height:24px}
+#frame{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--sub)}
+#play{min-width:72px}
+#panel{background:var(--card);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0}
+[role=tablist]{display:flex;gap:20px;padding:0 20px;border-bottom:1px solid var(--line)}
+[role=tab]{border:0;border-radius:0;padding:0;min-height:46px;background:none;color:var(--sub);border-bottom:2px solid transparent}
+[role=tab][aria-selected=true]{color:var(--ink);font-weight:600;border-color:var(--key)}
+#body{flex:1;overflow:auto;min-height:0;padding:8px 12px 24px}
+.tools{display:flex;gap:8px;align-items:center;padding:4px 8px 10px;color:var(--sub);font-size:13px}
+.tools span{margin-right:auto}
+.lay{display:grid;grid-template-columns:36px minmax(90px,1fr) minmax(90px,38%) 44px;align-items:center;gap:6px;border-radius:8px;min-height:44px;padding-right:4px}
+.lay:hover{background:var(--bg)}.lay.sel{background:var(--soft)}
+.lay.off .name,.lay.off .track{opacity:.4}
+.eye,.solo,.tw{border:0;background:none;padding:0;min-height:36px;font-size:12px}
+.eye input{width:18px;height:18px;accent-color:var(--key);margin:0;display:block;cursor:pointer}
+.eye{display:grid;place-items:center;height:44px}
+.solo{color:var(--sub);border-radius:6px}
+.nm{display:flex;align-items:center;min-width:0}
+.tw{width:24px;flex:none}
+.name{border:0;background:none;text-align:left;padding:2px 0;min-width:0;flex:1;line-height:1.3}
+.name b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.name small{color:var(--c);font-size:12px}
+.track{position:relative;height:24px;border-radius:4px;background:#edf1f1;overflow:hidden}
+.span{position:absolute;top:6px;bottom:6px;border-radius:3px;background:var(--c);opacity:.35;min-width:2px}
+.kf{position:absolute;top:8px;width:8px;height:8px;margin-left:-4px;transform:rotate(45deg);background:var(--c)}
+.track::after{content:"";position:absolute;top:0;bottom:0;left:calc(var(--p,0)*100%);width:1px;background:var(--ink)}
+.detail{margin:2px 0 10px 42px;padding:10px 12px;border:1px solid var(--line);border-radius:8px}
+.detail dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0 0 8px}
+dt{color:var(--sub)}dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.asset{display:flex;gap:12px;align-items:center;padding:10px 8px;border-bottom:1px solid var(--line)}
+.asset img{width:52px;height:52px;object-fit:contain;background:var(--bg);border-radius:6px}
+.asset div{min-width:0;overflow-wrap:anywhere}.asset small{color:var(--sub);display:block}
+.tree{font:12.5px/1.7 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.tree details>div{padding-left:16px;border-left:1px solid var(--line);margin-left:4px}
+.tree summary{cursor:pointer}.tree i{font-style:normal;color:var(--sub)}
+.tree em{font-style:normal;color:var(--key)}
+.none{color:var(--sub);padding:16px 8px}
+#msg{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:10px;padding:10px 16px;max-width:calc(100vw - 32px);width:max-content;z-index:3}
+#drop{position:fixed;inset:0;background:rgba(0,105,95,.9);color:#fff;display:grid;place-items:center;font-size:24px;font-weight:600;z-index:2;pointer-events:none}
+@media(max-width:860px){
+body{height:auto;min-height:100dvh}header{padding:10px 16px;flex-wrap:wrap}h1{width:100%}
+#work{display:block}#stage{flex:none;height:46vh;margin:0 16px}#info,#bar{padding-left:16px;padding-right:16px}
+#panel{border-left:0;border-top:1px solid var(--line)}#body{overflow:visible}
+#empty{margin:16px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>로띠 분해 뷰어</h1>
+  <button id="openDir">폴더 열기</button>
+  <button id="openFile" class="main">파일 열기</button>
+  <input id="file" type="file" accept=".json,.lottie,application/json" multiple hidden>
+  <input id="dir" type="file" webkitdirectory hidden>
+</header>
+<section id="empty">
+  <h2>로띠 파일을 여기에 끌어다 놓으세요</h2>
+  <p>레이어를 하나씩 켜고 끄면서 움직임을 볼 수 있어요. 파일은 이 브라우저 안에서만 열리고 서버로 보내지 않아요.</p>
+  <div class="row"><button id="sample">샘플로 해 보기</button></div>
+</section>
+<main id="work" hidden>
+  <section id="left" aria-label="미리보기">
+    <div id="info"></div>
+    <div id="stage" data-bg="grid"><div id="anim"></div></div>
+    <div id="bar">
+      <input id="seek" type="range" min="0" value="0" step="1" aria-label="프레임 이동">
+      <div class="row">
+        <button id="play" class="main">재생</button>
+        <button id="first">첫 프레임</button>
+        <button id="prev" aria-label="이전 프레임">−1</button>
+        <button id="next" aria-label="다음 프레임">+1</button>
+        <button id="last">마지막 프레임</button>
+        <button id="loop" aria-pressed="true">반복</button>
+        <select id="speed" aria-label="재생 속도"><option value="0.25">0.25배</option><option value="0.5">0.5배</option><option value="1" selected>1배</option><option value="2">2배</option></select>
+        <select id="bg" aria-label="배경"><option value="grid">투명 배경</option><option value="white">흰 배경</option><option value="dark">어두운 배경</option></select>
+        <span id="frame"></span>
+      </div>
+    </div>
+  </section>
+  <section id="panel" aria-label="분해 정보">
+    <div role="tablist"><button role="tab" data-tab="layers">레이어</button><button role="tab" data-tab="assets">에셋</button><button role="tab" data-tab="json">원본 JSON</button></div>
+    <div id="body" role="tabpanel"></div>
+  </section>
+</main>
+<div id="drop" hidden>놓으면 바로 열려요</div>
+<div id="msg" role="status" hidden></div>
+<!-- 재생: lottie-web (MIT). 파일 속 표현식 코드를 실행하지 않는 light 버전 -->
+<script src="https://cdn.jsdelivr.net/npm/lottie-web@5.12.2/build/player/lottie_light.min.js" integrity="sha384-Vtbz3QbtSBqleuQry6kQy5smig1gPZCXUoTFN7RmN9QW47xpEDsV/J1w0Pw0rDJu" crossorigin="anonymous"></script>
+<script>
+const $=id=>document.getElementById(id);
+const h=(tag,props={},...kids)=>{const e=document.createElement(tag);
+  for(const[k,v]of Object.entries(props)){if(k==='style')e.style.cssText=v;else if(k in e)e[k]=v;else e.setAttribute(k,v)}
+  e.append(...kids.filter(x=>x!=null));return e};
+const TYPES={0:['컴포지션','comp'],1:['단색','solid'],2:['이미지','image'],3:['널(기준점)','etc'],4:['셰이프','shape'],5:['텍스트','text'],6:['오디오','etc'],13:['카메라','etc']};
+const type=l=>TYPES[l.ty]||['기타 '+l.ty,'etc'];
+const num=n=>typeof n==='number'?String(+n.toFixed(2)):String(n);
+
+let items=[],cur=null,anim=null,playing=false,tab='layers',off=new Set(),solo=null,sel=null,open=new Set(),urls=[];
+
+/* ---------- 파일 읽기 ---------- */
+function say(t){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(say.t);say.t=setTimeout(()=>$('msg').hidden=true,4500)}
+function valid(d){return d&&typeof d==='object'&&Array.isArray(d.layers)&&['w','h','fr','ip','op'].every(k=>Number.isFinite(d[k]))&&d.fr>0&&d.op>d.ip}
+async function unzip(file){
+  const b=new Uint8Array(await file.arrayBuffer()),v=new DataView(b.buffer),out=new Map();
+  let e=b.length-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw Error('zip');
+  let p=v.getUint32(e+16,true);
+  for(let n=v.getUint16(e+10,true);n--;){
+    const method=v.getUint16(p+10,true),size=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),at=v.getUint32(p+42,true);
+    const name=new TextDecoder().decode(b.subarray(p+46,p+46+nl));
+    const start=at+30+v.getUint16(at+26,true)+v.getUint16(at+28,true),raw=new Blob([b.subarray(start,start+size)]);
+    if(!name.endsWith('/')&&(method===0||method===8))out.set(name,method?await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob():raw);
+    p+=46+nl+v.getUint16(p+30,true)+v.getUint16(p+32,true);
+  }
+  return out;
+}
+async function read(files){
+  const found=[],images=new Map();let bad=0;
+  for(const f of files)if(/\.(png|jpe?g|webp|gif|svg)$/i.test(f.name))images.set(f.name,f);
+  for(const f of files){
+    try{
+      if(/\.json$/i.test(f.name)){const data=JSON.parse(await f.text());valid(data)?found.push({name:f.name,data,images}):bad++}
+      else if(/\.lottie$/i.test(f.name)){
+        const z=await unzip(f),pics=new Map(),list=[];
+        for(const[n,b]of z){if(/^(i|images)\//.test(n))pics.set(n.split('/').pop(),b);if(/^(a|animations)\/.+\.json$/.test(n))list.push([n,b])}
+        for(const[n,b]of list){const data=JSON.parse(await b.text());valid(data)?found.push({name:list.length>1?f.name+' / '+n.split('/').pop():f.name,data,images:pics}):bad++}
+        if(!list.length)bad++;
+      }
+    }catch{bad++}
+  }
+  if(!found.length)return say('열 수 있는 로띠 파일이 없어요. .json 또는 .lottie 파일인지 확인해 주세요.');
+  if(bad)say('로띠가 아니거나 읽지 못한 파일 '+bad+'개는 뺐어요.');
+  items=found.sort((a,b)=>a.name.localeCompare(b.name,'ko'));show(0);
+}
+async function walk(entry){
+  if(entry.isFile)return[await new Promise((r,j)=>entry.file(r,j))];
+  const rd=entry.createReader(),all=[];
+  for(;;){const part=await new Promise((r,j)=>rd.readEntries(r,j));if(!part.length)break;for(const e of part)all.push(...await walk(e))}
+  return all;
+}
+
+/* ---------- 재생 ---------- */
+function show(i){
+  cur=items[i];off=new Set();solo=null;sel=null;open=new Set();
+  urls.forEach(URL.revokeObjectURL);urls=[];cur.missing=0;cur.src=new Map();
+  for(const a of cur.data.assets||[]){
+    if(a.layers||typeof a.p!=='string')continue;
+    if(/^data:image\//.test(a.p))cur.src.set(a.id,a.p);
+    else{const f=cur.images.get(a.p.split('/').pop());
+      if(f){const ext=a.p.split('.').pop().toLowerCase(),u=URL.createObjectURL(ext==='svg'?new Blob([f],{type:'image/svg+xml'}):f);urls.push(u);cur.src.set(a.id,u)}
+      else if(!/^data:/.test(a.p)&&/\.(png|jpe?g|webp|gif|svg)$/i.test(a.p))cur.missing++}
+  }
+  const seen=JSON.stringify(cur.data,(k,v)=>k==='p'&&typeof v==='string'?'':v);
+  cur.expr=(seen.match(/"x":"(?:[^"\\]|\\.)*(?:\$bm_rt|;)/g)||[]).length;
+  $('empty').hidden=true;$('work').hidden=false;
+  playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  load(0);info(i);render();
+}
+const compLayers=(d,c)=>c===''?d.layers:((d.assets||[]).find(a=>a.id===c)||{}).layers||[];
+const matteOf=(ls,i)=>{const l=ls[i];if(!l.tt)return -1;return l.tp!=null?ls.findIndex(x=>x.ind===l.tp):i-1};
+/* 원본은 그대로 두고, 켜고 끈 상태만 복사본에 반영한다 */
+function build(){
+  const d=structuredClone(cur.data);
+  for(const a of d.assets||[])if(cur.src.has(a.id)){a.p=cur.src.get(a.id);a.u='';a.e=1}
+  for(const id of off){const[c,i]=JSON.parse(id);const l=compLayers(d,c)[i];if(l)l.hd=true}
+  if(solo)solo.forEach(([c,i],depth)=>{
+    const ls=compLayers(d,c),l=ls[i],m=matteOf(ls,i);
+    ls.forEach((x,n)=>{if(n!==i&&n!==m)x.hd=true});
+    if(l.td){delete l.td;ls.forEach((x,n)=>{if(n!==i)delete x.tt})}
+    l.hd=false;
+  });
+  return d;
+}
+function load(frame){
+  if(anim)anim.destroy();
+  $('anim').replaceChildren();
+  try{
+    anim=lottie.loadAnimation({container:$('anim'),renderer:'svg',loop:$('loop').ariaPressed==='true',autoplay:false,animationData:build(),rendererSettings:{preserveAspectRatio:'xMidYMid meet'}});
+  }catch{anim=null;return say('이 파일은 재생하지 못했어요. 구조와 원본 JSON은 볼 수 있어요.')}
+  anim.setSpeed(+$('speed').value);
+  $('seek').max=Math.max(0,Math.ceil(anim.totalFrames)-1);
+  anim.addEventListener('enterFrame',tick);
+  anim.addEventListener('complete',()=>{playing=false;tick()});
+  playing?anim.goToAndPlay(frame,true):anim.goToAndStop(frame,true);
+  tick();
+}
+function tick(){
+  if(!anim)return;
+  const f=anim.currentFrame,t=anim.totalFrames;
+  $('seek').value=f;$('frame').textContent=Math.floor(f)+' / '+$('seek').max+' 프레임, '+(f/cur.data.fr).toFixed(2)+'초';
+  $('body').style.setProperty('--p',t?f/t:0);
+  $('play').textContent=playing?'멈춤':'재생';
+}
+function toggle(){if(!anim)return;playing=!playing;
+  if(playing){anim.currentFrame>=anim.totalFrames-1?anim.goToAndPlay(0,true):anim.play()}else anim.pause();tick()}
+function step(to){if(!anim)return;playing=false;anim.goToAndStop(Math.min(+$('seek').max,Math.max(0,to)),true);tick()}
+
+/* ---------- 정보 ---------- */
+function info(i){
+  const d=cur.data,box=$('info');box.replaceChildren();
+  if(items.length>1)box.append(h('select',{id:'files','ariaLabel':'파일 고르기',onchange:e=>show(+e.target.value)},...items.map((x,n)=>h('option',{value:n,selected:n===i},x.name))));
+  else box.append(h('strong',{},cur.name));
+  const list=[num(d.w)+' × '+num(d.h),num((d.op-d.ip)/d.fr)+'초',num(d.fr)+'fps','레이어 '+d.layers.length+'개'];
+  if(cur.expr)list.push('표현식 '+cur.expr+'개는 재생에 반영되지 않아요');
+  if(cur.missing)list.push('이미지 '+cur.missing+'개를 찾지 못했어요. 폴더째 열어 주세요');
+  list.forEach(t=>box.append(h('span',{},t)));
+}
+function render(){
+  document.querySelectorAll('[role=tab]').forEach(b=>b.ariaSelected=String(b.dataset.tab===tab));
+  const top=$('body').scrollTop;$('body').replaceChildren(...PANEL[tab]());$('body').scrollTop=top;tick();
+}
+function keys(o,out=new Set()){
+  if(o&&typeof o==='object'){
+    if(o.a===1&&Array.isArray(o.k))o.k.forEach(k=>k&&Number.isFinite(k.t)&&out.add(k.t));
+    else for(const k in o)if(k!=='layers')keys(o[k],out);
+  }
+  return out;
+}
+const PANEL={
+  layers(){
+    const n=off.size+(solo?1:0);
+    return[h('div',{className:'tools'},h('span',{},solo?'레이어 하나만 보는 중이에요':'마름모는 움직임이 바뀌는 지점(키프레임)이에요'),
+      h('button',{disabled:!n,onclick:()=>{off.clear();solo=null;refresh()}},'모두 켜기')),...rows('',0,[],0)];
+  },
+  assets(){
+    const list=cur.data.assets||[];
+    if(!list.length)return[h('p',{className:'none'},'이 파일에는 따로 담긴 이미지나 컴포지션이 없어요.')];
+    return list.map(a=>{
+      const src=cur.src.get(a.id);
+      return h('div',{className:'asset'},src?h('img',{src,alt:''}):null,h('div',{},a.nm||String(a.id),
+        h('small',{},a.layers?'컴포지션, 레이어 '+a.layers.length+'개':(a.w?'이미지, '+num(a.w)+' × '+num(a.h):'기타 파일')+(src?'':', 파일을 찾지 못함'))))});
+  },
+  json(){return[h('div',{className:'tree'},tree('로띠',cur.data,true))]}
+};
+function refresh(){load(anim?anim.currentFrame:0);render()}
+function rows(comp,depth,path,shift){
+  const d=cur.data,len=d.op-d.ip,out=[];
+  compLayers(d,comp).forEach((l,i)=>{
+    const id=JSON.stringify([comp,i]),here=[...path,[comp,i]],pid=JSON.stringify(here),[label,color]=type(l);
+    const kids=l.ty===0&&compLayers(d,l.refId).length&&!here.some(([c])=>c===l.refId);
+    const pos=t=>(t+shift-d.ip)/len*100,a=Math.max(0,pos(l.ip)),b=Math.min(100,pos(l.op)),alone=JSON.stringify(solo)===pid;
+    const name=l.nm||label+' '+(i+1),hidden=off.has(id)||l.hd;
+    out.push(h('div',{className:'lay'+(hidden?' off':'')+(sel===pid?' sel':''),style:`--c:var(--${color})`},
+      h('label',{className:'eye',title:l.td?'다른 레이어를 가리는 용도라 끌 수 없어요':'켜고 끄기'},h('input',{type:'checkbox',checked:!hidden,disabled:!!(l.td||l.hd),ariaLabel:name+' 보이기',onchange:()=>{off.has(id)?off.delete(id):off.add(id);refresh()}})),
+      h('div',{className:'nm',style:`padding-left:${depth*24+(depth&&!kids?16:0)}px`},
+        kids?h('button',{className:'tw',ariaLabel:name+' 안쪽 레이어',ariaExpanded:String(open.has(pid)),onclick:()=>{open.has(pid)?open.delete(pid):open.add(pid);render()}},open.has(pid)?'▾':'▸'):null,
+        h('button',{className:'name',title:name,ariaExpanded:String(sel===pid),onclick:()=>{sel=sel===pid?null:pid;render()}},h('b',{},name),h('small',{},label+(l.td?', 가림용':'')+(l.hd?', 원본에서 숨김':'')))),
+      h('div',{className:'track',ariaHidden:'true'},b>a?h('div',{className:'span',style:`left:${a}%;width:${b-a}%`}):null,
+        ...[...keys(l)].map(pos).filter(p=>p>=0&&p<=100).slice(0,150).map(p=>h('div',{className:'kf',style:`left:${p}%`}))),
+      h('button',{className:'solo',ariaPressed:String(alone),ariaLabel:name+' 하나만 보기',title:'이 레이어 하나만 보기',onclick:()=>{solo=alone?null:here;refresh()}},'하나만')));
+    if(sel===pid)out.push(detail(l,comp));
+    if(kids&&open.has(pid))out.push(...rows(l.refId,depth+1,here,shift+(l.st||0)));
+  });
+  return out;
+}
+function detail(l,comp){
+  const k=l.ks||{},dl=h('dl');
+  const add=(n,v)=>dl.append(h('dt',{},n),h('dd',{},v));
+  const val=(p,u='')=>{if(!p)return null;if(p.a===1&&Array.isArray(p.k)){const t=p.k.map(x=>x.t).filter(Number.isFinite);return'키프레임 '+t.length+'개 ('+num(t[0])+'~'+num(t[t.length-1])+' 프레임)'}
+    return[].concat(p.k).map(num).join(', ')+u};
+  add('구간',num(l.ip)+'~'+num(l.op)+' 프레임');
+  if(l.parent!=null){const p=compLayers(cur.data,comp).find(x=>x.ind===l.parent);add('따라가는 레이어',p&&p.nm||'번호 '+l.parent)}
+  const P=k.p&&k.p.s===true?[['위치 X',k.p.x],['위치 Y',k.p.y]]:[['위치',k.p]];
+  for(const[n,p,u]of[...P,['크기',k.s,'%'],['회전',k.r||k.rz,'°'],['불투명도',k.o,'%'],['기준점',k.a]]){const v=val(p,u);if(v!=null)add(n,v)}
+  if(l.masksProperties&&l.masksProperties.length)add('마스크',l.masksProperties.length+'개');
+  if(l.ef&&l.ef.length)add('효과',l.ef.map(e=>e.nm||'이름 없음').join(', '));
+  return h('div',{className:'detail'},dl,h('div',{className:'tree'},tree('이 레이어의 원본',l)));
+}
+/* 큰 파일도 버티도록 펼칠 때만 안쪽을 만든다 */
+function tree(key,v,opened){
+  if(!v||typeof v!=='object'){let s=JSON.stringify(v);if(s&&s.length>200)s=s.slice(0,200)+'… ('+s.length+'자)';return h('div',{},key+': ',h('em',{},String(s)))}
+  const ks=Object.keys(v),box=h('div'),d=h('details',{},h('summary',{},key+' ',h('i',{},Array.isArray(v)?'['+ks.length+']':'{'+ks.length+'}')),box);
+  let at=0;const more=()=>{const end=at+100;for(;at<Math.min(end,ks.length);at++)box.append(tree(ks[at],v[ks[at]]));
+    if(at<ks.length)box.append(h('button',{onclick:e=>{e.target.remove();more()}},(ks.length-at)+'개 더 보기'))};
+  d.addEventListener('toggle',()=>{if(d.open&&!at)more()});
+  if(opened){more();d.open=true}
+  return d;
+}
+
+/* ---------- 직접 만든 샘플 ---------- */
+function sample(){
+  const S=k=>({a:0,k}),E={i:{x:[.6],y:[1]},o:{x:[.4],y:[0]}},K=(...a)=>({a:1,k:a.map(([t,s],n)=>({t,s:[].concat(s),...(n<a.length-1?E:{})}))});
+  const ks=o=>({o:S(100),r:S(0),p:S([200,200,0]),a:S([0,0,0]),s:S([100,100,100]),...o});
+  const tr={ty:'tr',p:S([0,0]),a:S([0,0]),s:S([100,100]),r:S(0),o:S(100),sk:S(0),sa:S(0)};
+  const el=(w,hh,c)=>({ty:'gr',nm:'원',it:[{ty:'el',p:S([0,0]),s:S([w,hh])},{ty:'fl',c:S([...c,1]),o:S(100),r:1},tr]});
+  const ring={ty:'gr',nm:'고리',it:[{ty:'el',p:S([0,0]),s:S([270,270])},{ty:'st',c:S([.42,.35,.8,1]),o:S(100),w:S(10),lc:2,lj:2,d:[{n:'d',nm:'dash',v:S(70)},{n:'g',nm:'gap',v:S(71.4)},{n:'o',nm:'offset',v:S(0)}]},tr]};
+  const L=(ind,nm,k,shapes,x={})=>({ddd:0,ind,ty:4,nm,sr:1,ks:ks(k),ao:0,shapes,ip:0,op:120,st:0,bm:0,...x});
+  const dot=(n,x)=>L(n+1,'점 '+(n+1),{p:S([x,40,0]),s:K([n*12,[0,0,100]],[n*12+24,[100,100,100]],[84+n*8,[100,100,100]],[108+n*4,[0,0,100]])},[el(26,26,[.18,.44,.79])]);
+  return{v:'5.7.0',fr:60,ip:0,op:120,w:400,h:400,nm:'샘플',ddd:0,assets:[{id:'dots',nm:'점 세 개',layers:[dot(0,40),dot(1,100),dot(2,160)]}],layers:[
+    L(1,'공',{p:K([0,[200,110,0]],[60,[200,240,0]],[120,[200,110,0]]),s:K([0,[100,100,100]],[60,[112,88,100]],[120,[100,100,100]])},[el(84,84,[.12,.6,.5])]),
+    L(2,'그림자',{p:S([200,292,0]),s:K([0,[55,55,100]],[60,[110,110,100]],[120,[55,55,100]]),o:K([0,20],[60,55],[120,20])},[el(90,14,[.11,.14,.15])]),
+    L(3,'회전하는 고리',{r:K([0,0],[120,360])},[ring]),
+    {ddd:0,ind:4,ty:0,nm:'점 묶음',refId:'dots',sr:1,ks:ks({a:S([100,40,0]),p:S([200,372,0])}),ao:0,w:200,h:80,ip:0,op:120,st:0,bm:0}]};
+}
+
+/* ---------- 연결 ---------- */
+$('openFile').onclick=()=>$('file').click();$('openDir').onclick=()=>$('dir').click();
+for(const id of['file','dir'])$(id).onchange=async e=>{const f=[...e.target.files];e.target.value='';if(f.length)await read(f)};
+$('sample').onclick=()=>{items=[{name:'샘플',data:sample(),images:new Map()}];show(0)};
+$('play').onclick=toggle;$('first').onclick=()=>step(0);$('last').onclick=()=>step(+$('seek').max);$('prev').onclick=()=>step(Math.floor(anim.currentFrame)-1);$('next').onclick=()=>step(Math.floor(anim.currentFrame)+1);
+$('seek').oninput=e=>step(+e.target.value);
+$('loop').onclick=e=>{const on=e.target.ariaPressed!=='true';e.target.ariaPressed=String(on);if(anim)anim.loop=on};
+$('speed').onchange=e=>anim&&anim.setSpeed(+e.target.value);$('bg').onchange=e=>$('stage').dataset.bg=e.target.value;
+document.querySelectorAll('[role=tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;$('body').scrollTop=0;render()});
+addEventListener('keydown',e=>{if($('work').hidden||e.target.closest('input,select,button,summary'))return;
+  if(e.code==='Space'){e.preventDefault();toggle()}else if(e.key==='ArrowLeft')$('prev').click();else if(e.key==='ArrowRight')$('next').click()});
+addEventListener('dragover',e=>{e.preventDefault();$('drop').hidden=false});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)$('drop').hidden=true});
+addEventListener('drop',async e=>{e.preventDefault();$('drop').hidden=true;
+  const en=[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean),plain=[...e.dataTransfer.files];
+  try{read(en.length?(await Promise.all(en.map(walk))).flat():plain)}catch{read(plain)}});
+</script>
+</body>
+</html>
