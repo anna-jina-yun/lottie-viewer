@@ -3,10 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <title>로띠 분해 뷰어</title>
 <meta name="claude:search" content="로띠(Lottie) 파일을 열어 레이어별로 나눠 보는 뷰어. .json과 .lottie 파일을 끌어다 놓고 재생하며, 레이어를 켜고 끄거나 하나만 보고, 키프레임과 에셋, 원본 JSON을 확인한다. 색을 바꿔 새 로띠로 저장하고 장면이나 레이어를 PNG, SVG로 받는다. Lottie inspector, layer viewer.">
 <meta name="description" content="로띠 파일을 열어 레이어별로 나눠 보고, 색을 바꿔 저장하는 뷰어">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="로띠 뷰어">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 :root{color-scheme:light;--ink:#1c2326;--sub:#5d696e;--line:#dde3e4;--bg:#f3f6f6;--card:#fff;--key:#00695f;--soft:#e1f0ed;
