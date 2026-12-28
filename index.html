@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>로띠 분해 뷰어</title>
-<meta name="claude:search" content="로띠(Lottie) 파일을 열어 레이어별로 나눠 보는 뷰어. .json과 .lottie 파일을 끌어다 놓고 재생하며, 레이어를 켜고 끄거나 하나만 보고, 키프레임과 에셋, 원본 JSON을 확인한다. Lottie inspector, layer viewer.">
-<meta name="description" content="로띠 파일을 열어 레이어별로 나눠 보고, 하나씩 켜고 끄며 움직임을 확인하는 뷰어">
+<meta name="claude:search" content="로띠(Lottie) 파일을 열어 레이어별로 나눠 보는 뷰어. .json과 .lottie 파일을 끌어다 놓고 재생하며, 레이어를 켜고 끄거나 하나만 보고, 키프레임과 에셋, 원본 JSON을 확인한다. 색을 바꿔 새 로띠로 저장하고 장면이나 레이어를 PNG, SVG로 받는다. Lottie inspector, layer viewer.">
+<meta name="description" content="로띠 파일을 열어 레이어별로 나눠 보고, 색을 바꿔 저장하는 뷰어">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 :root{color-scheme:light;--ink:#1c2326;--sub:#5d696e;--line:#dde3e4;--bg:#f3f6f6;--card:#fff;--key:#00695f;--soft:#e1f0ed;
@@ -74,6 +74,15 @@ dt{color:var(--sub)}dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabu
 .tree details>div{padding-left:16px;border-left:1px solid var(--line);margin-left:4px}
 .tree summary{cursor:pointer}.tree i{font-style:normal;color:var(--sub)}
 .tree em{font-style:normal;color:var(--key)}
+.col{display:grid;grid-template-columns:44px 96px 76px minmax(0,1fr);gap:10px;align-items:center;padding:8px;border-bottom:1px solid var(--line)}
+.col input{height:36px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:inherit}
+.col [type=color]{width:44px;padding:3px;cursor:pointer}.col [type=text]{width:96px;padding:0 8px;font:13px ui-monospace,Menlo,monospace}
+.pct{display:flex;align-items:center;gap:4px;color:var(--sub)}.pct input{width:58px;height:36px;padding:0 6px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-variant-numeric:tabular-nums}
+.fade{display:flex;align-items:center;gap:14px;color:var(--sub)}
+.col div{overflow-wrap:anywhere;line-height:1.35}.col small{display:block;color:var(--sub)}
+.detail .col{padding:6px 0;border:0}.detail .row{justify-content:flex-start;margin:8px 0}
+.tools{flex-wrap:wrap}
+.box{padding:14px 8px 18px;border-bottom:1px solid var(--line)}.box h2{font-size:15px;margin:0 0 2px}.box p{margin:0 0 12px;color:var(--sub);word-break:keep-all}.box .row{justify-content:flex-start}
 .none{color:var(--sub);padding:16px 8px}
 #msg{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:10px;padding:10px 16px;max-width:calc(100vw - 32px);width:max-content;z-index:3}
 #drop{position:fixed;inset:0;background:rgba(0,105,95,.9);color:#fff;display:grid;place-items:center;font-size:24px;font-weight:600;z-index:2;pointer-events:none}
@@ -81,7 +90,7 @@ dt{color:var(--sub)}dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabu
 body{height:auto;min-height:100dvh}header{padding:10px 16px;flex-wrap:wrap}h1{width:100%}
 #work{display:block}#stage{flex:none;height:46vh;margin:0 16px}#info,#bar{padding-left:16px;padding-right:16px}
 #panel{border-left:0;border-top:1px solid var(--line)}#body{overflow:visible}
-#empty{margin:16px}}
+#empty{margin:16px}.col div{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -94,7 +103,7 @@ body{height:auto;min-height:100dvh}header{padding:10px 16px;flex-wrap:wrap}h1{wi
 </header>
 <section id="empty">
   <h2>로띠 파일을 여기에 끌어다 놓으세요</h2>
-  <p>레이어를 하나씩 켜고 끄면서 움직임을 볼 수 있어요. 파일은 이 브라우저 안에서만 열리고 서버로 보내지 않아요.</p>
+  <p>레이어를 하나씩 켜고 끄며 움직임을 보고, 색을 바꿔 저장할 수 있어요. 파일은 이 브라우저 안에서만 열리고 서버로 보내지 않아요.</p>
   <div class="row"><button id="sample">샘플로 해 보기</button></div>
 </section>
 <main id="work" hidden>
@@ -110,14 +119,14 @@ body{height:auto;min-height:100dvh}header{padding:10px 16px;flex-wrap:wrap}h1{wi
         <button id="next" aria-label="다음 프레임">+1</button>
         <button id="last">마지막 프레임</button>
         <button id="loop" aria-pressed="true">반복</button>
-        <select id="speed" aria-label="재생 속도"><option value="0.25">0.25배</option><option value="0.5">0.5배</option><option value="1" selected>1배</option><option value="2">2배</option></select>
+        <select id="speed" aria-label="재생 속도"><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option></select>
         <select id="bg" aria-label="배경"><option value="grid">투명 배경</option><option value="white">흰 배경</option><option value="dark">어두운 배경</option></select>
         <span id="frame"></span>
       </div>
     </div>
   </section>
   <section id="panel" aria-label="분해 정보">
-    <div role="tablist"><button role="tab" data-tab="layers">레이어</button><button role="tab" data-tab="assets">에셋</button><button role="tab" data-tab="json">원본 JSON</button></div>
+    <div role="tablist"><button role="tab" data-tab="layers">레이어</button><button role="tab" data-tab="colors">색</button><button role="tab" data-tab="assets">에셋</button><button role="tab" data-tab="json">원본 JSON</button><button role="tab" data-tab="save">저장</button></div>
     <div id="body" role="tabpanel"></div>
   </section>
 </main>
@@ -134,7 +143,7 @@ const TYPES={0:['컴포지션','comp'],1:['단색','solid'],2:['이미지','imag
 const type=l=>TYPES[l.ty]||['기타 '+l.ty,'etc'];
 const num=n=>typeof n==='number'?String(+n.toFixed(2)):String(n);
 
-let items=[],cur=null,anim=null,playing=false,tab='layers',off=new Set(),solo=null,sel=null,open=new Set(),urls=[];
+let items=[],cur=null,anim=null,playing=false,tab='layers',off=new Set(),solo=null,sel=null,open=new Set(),urls=[],comparing=false;
 
 /* ---------- 파일 읽기 ---------- */
 function say(t){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(say.t);say.t=setTimeout(()=>$('msg').hidden=true,4500)}
@@ -180,13 +189,13 @@ async function walk(entry){
 
 /* ---------- 재생 ---------- */
 function show(i){
-  cur=items[i];off=new Set();solo=null;sel=null;open=new Set();
-  urls.forEach(URL.revokeObjectURL);urls=[];cur.missing=0;cur.src=new Map();
+  cur=items[i];off=cur.off??=new Set();cur.work??=structuredClone(cur.data);cur.sites??=findColors(cur.work);cur.hist??=[];comparing=false;solo=null;sel=null;open=new Set();
+  urls.forEach(URL.revokeObjectURL);urls=[];cur.missing=0;cur.src=new Map();cur.blobs=new Map();
   for(const a of cur.data.assets||[]){
     if(a.layers||typeof a.p!=='string')continue;
     if(/^data:image\//.test(a.p))cur.src.set(a.id,a.p);
     else{const f=cur.images.get(a.p.split('/').pop());
-      if(f){const ext=a.p.split('.').pop().toLowerCase(),u=URL.createObjectURL(ext==='svg'?new Blob([f],{type:'image/svg+xml'}):f);urls.push(u);cur.src.set(a.id,u)}
+      if(f){const ext=a.p.split('.').pop().toLowerCase(),b=new Blob([f],{type:'image/'+(ext==='svg'?'svg+xml':ext==='jpg'?'jpeg':ext)}),u=URL.createObjectURL(b);urls.push(u);cur.src.set(a.id,u);cur.blobs.set(a.id,b)}
       else if(!/^data:/.test(a.p)&&/\.(png|jpe?g|webp|gif|svg)$/i.test(a.p))cur.missing++}
   }
   const seen=JSON.stringify(cur.data,(k,v)=>k==='p'&&typeof v==='string'?'':v);
@@ -198,11 +207,12 @@ function show(i){
 const compLayers=(d,c)=>c===''?d.layers:((d.assets||[]).find(a=>a.id===c)||{}).layers||[];
 const matteOf=(ls,i)=>{const l=ls[i];if(!l.tt)return -1;return l.tp!=null?ls.findIndex(x=>x.ind===l.tp):i-1};
 /* 원본은 그대로 두고, 켜고 끈 상태만 복사본에 반영한다 */
-function build(){
-  const d=structuredClone(cur.data);
-  for(const a of d.assets||[])if(cur.src.has(a.id)){a.p=cur.src.get(a.id);a.u='';a.e=1}
+function build(only=solo,src=cur.src){
+  const d=structuredClone(comparing?cur.data:cur.work);
+  for(const a of d.assets||[])if(src.has(a.id)){a.p=src.get(a.id);a.u='';a.e=1}
+  if(comparing)return d;
   for(const id of off){const[c,i]=JSON.parse(id);const l=compLayers(d,c)[i];if(l)l.hd=true}
-  if(solo)solo.forEach(([c,i],depth)=>{
+  if(only)only.forEach(([c,i],depth)=>{
     const ls=compLayers(d,c),l=ls[i],m=matteOf(ls,i);
     ls.forEach((x,n)=>{if(n!==i&&n!==m)x.hd=true});
     if(l.td){delete l.td;ls.forEach((x,n)=>{if(n!==i)delete x.tt})}
@@ -234,6 +244,97 @@ function toggle(){if(!anim)return;playing=!playing;
   if(playing){anim.currentFrame>=anim.totalFrames-1?anim.goToAndPlay(0,true):anim.play()}else anim.pause();tick()}
 function step(to){if(!anim)return;playing=false;anim.goToAndStop(Math.min(+$('seek').max,Math.max(0,to)),true);tick()}
 
+/* ---------- 색 ---------- */
+const HEX=/^#[0-9a-f]{6}$/i;
+/* 바꿀 수 있는 단색의 자리를 모두 찾는다. 그라데이션과 움직이는 색은 개수만 센다 */
+function findColors(d){
+  const sites=[],fades=[],skip={grad:0,move:0};
+  /* 움직이지 않는 불투명도(0~100)의 자리 */
+  const fade=(o,at)=>{const v=o&&[].concat(o.k);if(!v||v.length!==1||!Number.isFinite(v[0]))return null;
+    const x={...at,read:()=>[].concat(o.k)[0],raw:()=>o.k,put:n=>o.k=n,from:n=>Array.isArray(o.k)?[n]:n};x.first=x.read();fades.push(x);return x};
+  const arr=(o,k,at)=>{const v=o&&o[k];if(!Array.isArray(v)||v.length<3||!v.slice(0,3).every(Number.isFinite))return false;
+    const m=v.slice(0,3).some(x=>x>1)?255:1;
+    sites.push({...at,first:null,read:()=>'#'+o[k].slice(0,3).map(x=>Math.round(Math.min(1,Math.max(0,x/m))*255).toString(16).padStart(2,'0')).join(''),
+      raw:()=>o[k],put:x=>o[k]=x,from:hex=>[1,3,5].map(n=>+(parseInt(hex.slice(n,n+2),16)/255*m).toFixed(4)).concat(o[k].slice(3))});return true};
+  const shapes=(list,at)=>{for(const x of list||[]){
+    if(x.ty==='gr')shapes(x.it,at);
+    else if(x.ty==='gf'||x.ty==='gs')skip.grad++;
+    else if((x.ty==='fl'||x.ty==='st')&&x.c){const op=fade(x.o,at);arr(x.c,'k',{...at,op})?0:skip.move++}}};
+  for(const[comp,ls]of[['',d.layers],...(d.assets||[]).filter(a=>a.layers).map(a=>[a.id,a.layers])])ls.forEach((l,i)=>{
+    const at={comp,i,name:l.nm||type(l)[0]+' '+(i+1)};
+    fade(l.ks&&l.ks.o,{...at,whole:true});
+    if(l.ty===1&&HEX.test(l.sc))sites.push({...at,read:()=>l.sc.toLowerCase(),raw:()=>l.sc,put:x=>l.sc=x,from:hex=>hex});
+    shapes(l.shapes,at);
+    if(l.t&&l.t.d&&Array.isArray(l.t.d.k))for(const k of l.t.d.k)if(k.s){arr(k.s,'fc',at);arr(k.s,'sc',at)}
+  });
+  sites.forEach(x=>x.first=x.read());
+  return Object.assign(sites,{skip,fades});
+}
+function paint(sites,hex){sites.forEach(x=>x.put(x.from(hex)))}
+function commit(sites,before){if(sites.some((x,n)=>x.raw()!==before[n]))cur.hist.push(sites.map((x,n)=>[x,before[n]]));refresh()}
+function undo(all){comparing=false;do{const h=cur.hist.pop();if(!h)break;h.forEach(([x,v])=>x.put(v))}while(all);refresh()}
+const changed=(list=cur.sites)=>list.filter(x=>x.read()!==x.first).length;
+function pct(list,label){
+  const vals=[...new Set(list.map(x=>x.read()))],before=list.map(x=>x.raw()),val=vals.length===1?num(vals[0]):'';let due=0;
+  const set=v=>{comparing=false;paint(list,v)},ok=v=>v!==''&&+v>=0&&+v<=100;
+  return h('label',{className:'pct'},h('input',{type:'number',min:0,max:100,step:1,value:val,placeholder:'여럿',ariaLabel:label,
+    oninput:e=>{if(ok(e.target.value)){set(+e.target.value);cancelAnimationFrame(due);due=requestAnimationFrame(()=>load(anim?anim.currentFrame:0))}},
+    onchange:e=>{cancelAnimationFrame(due);if(ok(e.target.value))set(+e.target.value);else{list.forEach((x,n)=>x.put(before[n]));say('불투명도는 0부터 100까지 적어 주세요.')}commit(list,before)}}),'%');
+}
+function colorRow(sites,note){
+  const ops=sites.map(x=>x.op).filter(Boolean),hex=sites[0].read(),before=sites.map(x=>x.raw()),was=[...new Set(sites.map(x=>x.first))];let due=0;
+  const live=v=>{comparing=false;paint(sites,v);text.value=v;cancelAnimationFrame(due);due=requestAnimationFrame(()=>load(anim?anim.currentFrame:0))};
+  const text=h('input',{type:'text',value:hex,maxLength:7,spellcheck:false,ariaLabel:hex+' 색 코드',onchange:e=>{
+    let v=e.target.value.trim();if(v[0]!=='#')v='#'+v;if(/^#[0-9a-f]{3}$/i.test(v))v='#'+[...v.slice(1)].map(c=>c+c).join('');
+    if(!HEX.test(v)){text.value=hex;return say('색 코드는 #1F9980처럼 여섯 자리로 적어 주세요.')}
+    comparing=false;if(v.toLowerCase()!==hex)paint(sites,v.toLowerCase());commit(sites,before)}});
+  return h('div',{className:'col'},h('input',{type:'color',value:hex,ariaLabel:hex+' 색 바꾸기',oninput:e=>live(e.target.value),onchange:e=>{cancelAnimationFrame(due);if(e.target.value!==hex)paint(sites,e.target.value);commit(sites,before)}}),text,
+    ops.length?pct(ops,hex+' 불투명도'):h('span'),
+    h('div',{},note,was.length===1&&was[0]!==hex?h('small',{},'원래 색 '+was[0]):null));
+}
+
+/* ---------- 저장 ---------- */
+const clean=t=>(String(t).split(' / ').pop().replace(/\.(json|lottie)$/i,'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').trim()||'lottie').slice(0,80);
+function download(name,blob){const u=URL.createObjectURL(blob);h('a',{href:u,download:name}).click();setTimeout(()=>URL.revokeObjectURL(u),30000)}
+const dataUrl=b=>new Promise((r,j)=>{const f=new FileReader();f.onload=()=>r(f.result);f.onerror=j;f.readAsDataURL(b)});
+/* 이미지를 파일 안에 담아야 저장한 뒤에도 보인다 */
+async function embedded(){const m=new Map(cur.src);for(const[id,b]of cur.blobs)m.set(id,await dataUrl(b));return m}
+async function saveLottie(){comparing=false;download(clean(cur.name)+'_수정.json',new Blob([JSON.stringify(build(null,await embedded()))],{type:'application/json'}));say('로띠 파일을 저장했어요.')}
+async function still(only,frame){
+  const w=cur.data.w,hh=cur.data.h,box=h('div',{style:`position:fixed;left:-99999px;top:0;width:${w}px;height:${hh}px`});document.body.append(box);let a;
+  try{
+    a=lottie.loadAnimation({container:box,renderer:'svg',loop:false,autoplay:false,animationData:build(only,await embedded())});
+    if(!a.isLoaded)await new Promise((r,j)=>{a.addEventListener('DOMLoaded',r);setTimeout(j,8000)});
+    a.goToAndStop(frame,true);
+    const svg=box.querySelector('svg'),b=svg.getBBox();if(!b.width&&!b.height)return null;
+    svg.querySelectorAll('g').forEach(g=>{if(g.style.display==='none'&&!g.closest('defs,mask'))g.remove()});
+    svg.removeAttribute('style');svg.setAttribute('width',w);svg.setAttribute('height',hh);
+    return new XMLSerializer().serializeToString(svg);
+  }finally{if(a)a.destroy();box.remove()}
+}
+async function saveImage(kind,only,label){
+  if(!anim)return say('재생하지 못한 파일은 이미지로 저장할 수 없어요.');
+  comparing=false;
+  const frame=Math.floor(anim.currentFrame),name=clean(cur.name)+(label?'_'+clean(label):'')+'_'+frame+'프레임.'+kind;
+  try{
+    const svg=await still(only,frame);
+    if(!svg)return say('지금 프레임에는 보이는 그림이 없어요. 다른 프레임으로 옮긴 뒤 저장해 주세요.');
+    let out=new Blob([svg],{type:'image/svg+xml'});
+    if(kind==='png'){
+      const k=+shot.scale,w=Math.round(cur.data.w*k),hh=Math.round(cur.data.h*k);
+      if(Math.max(w,hh)>8192)return say('이미지가 너무 커요. 더 작은 배율을 골라 주세요.');
+      const u=URL.createObjectURL(out),img=new Image();img.src=u;
+      try{await img.decode();const c=h('canvas',{width:w,height:hh}),g=c.getContext('2d');
+        if(shot.bg==='white'){g.fillStyle='#fff';g.fillRect(0,0,w,hh)}
+        g.drawImage(img,0,0,w,hh);out=await new Promise(r=>c.toBlob(r,'image/png'))}finally{URL.revokeObjectURL(u)}
+      if(!out)throw Error('png');
+    }
+    download(name,out);say('이미지를 저장했어요.');
+  }catch{say('이미지로 만들지 못했어요. 배율을 낮추거나 다른 프레임에서 해 보세요.')}
+}
+const shot={scale:'2',bg:'none'};
+const pick=(key,label,opts)=>h('select',{ariaLabel:label,onchange:e=>shot[key]=e.target.value},...opts.map(([v,t])=>h('option',{value:v,selected:shot[key]===v},t)));
+
 /* ---------- 정보 ---------- */
 function info(i){
   const d=cur.data,box=$('info');box.replaceChildren();
@@ -261,6 +362,24 @@ const PANEL={
     return[h('div',{className:'tools'},h('span',{},solo?'레이어 하나만 보는 중이에요':'마름모는 움직임이 바뀌는 지점(키프레임)이에요'),
       h('button',{disabled:!n,onclick:()=>{off.clear();solo=null;refresh()}},'모두 켜기')),...rows('',0,[],0)];
   },
+  colors(){
+    const by=new Map(),k=cur.sites.skip,left=[k.grad&&'그라데이션 '+k.grad+'곳',k.move&&'움직이며 변하는 색 '+k.move+'곳',[...cur.src].length&&'이미지 속 색'].filter(Boolean);
+    cur.sites.forEach(x=>{const c=x.read();by.has(c)?by.get(c).push(x):by.set(c,[x])});
+    return[h('div',{className:'tools'},h('span',{},comparing?'원본을 보는 중이에요':'같은 색은 한꺼번에 바뀌어요. %는 불투명도예요'),
+      h('button',{disabled:!cur.hist.length&&!off.size&&!comparing,ariaPressed:String(comparing),onclick:()=>{comparing=!comparing;refresh()}},'원본 보기'),
+      h('button',{disabled:!cur.hist.length,onclick:()=>undo()},'되돌리기'),h('button',{disabled:!cur.hist.length,onclick:()=>undo(true)},'모두 처음으로')),
+      ...[...by.values()].sort((a,b)=>b.length-a.length).map(g=>colorRow(g,g.length+'곳: '+[...new Set(g.map(x=>x.name))].slice(0,4).join(', ')+(new Set(g.map(x=>x.name)).size>4?' 등':''))),
+      by.size?h('p',{className:'none'},'레이어 하나만 바꾸려면 레이어 탭에서 이름을 눌러 주세요.'):h('p',{className:'none'},'바꿀 수 있는 단색이 없어요.'),
+      left.length?h('p',{className:'none'},left.join(', ')+'은 아직 바꿀 수 없어요.'):null].filter(Boolean);
+  },
+  save(){
+    const n=changed(),o=changed(cur.sites.fades),font=cur.data.fonts&&(cur.data.fonts.list||[]).length&&!(cur.data.chars||[]).length;
+    return[h('section',{className:'box'},h('h2',{},'로띠 파일'),h('p',{},'바꾼 색 '+n+'곳, 바꾼 불투명도 '+o+'곳, 꺼 둔 레이어 '+off.size+'개를 반영한 새 파일을 받아요. 원본 파일은 그대로 있어요.'),h('div',{className:'row'},h('button',{className:'main',onclick:saveLottie},'로띠 저장 (.json)'))),
+      h('section',{className:'box'},h('h2',{},'지금 장면 이미지'),h('p',{},(solo?'하나만 보는 레이어를 ':'화면에 보이는 장면을 ')+'이미지로 받아요. 배율과 배경은 PNG에만 적용돼요.'+(font?' 이 파일은 글꼴이 들어 있지 않아 글자가 다르게 보일 수 있어요.':'')),
+        h('div',{className:'row'},pick('scale','PNG 배율',[['1','1x'],['2','2x'],['3','3x'],['4','4x']]),pick('bg','PNG 배경',[['none','투명 배경'],['white','흰 배경']]),
+          h('button',{className:'main',onclick:()=>saveImage('png',solo)},'PNG 저장'),h('button',{onclick:()=>saveImage('svg',solo)},'SVG 저장'))),
+      h('p',{className:'none'},'레이어 하나만 받으려면 레이어 탭에서 이름을 눌러 주세요.')];
+  },
   assets(){
     const list=cur.data.assets||[];
     if(!list.length)return[h('p',{className:'none'},'이 파일에는 따로 담긴 이미지나 컴포지션이 없어요.')];
@@ -287,23 +406,26 @@ function rows(comp,depth,path,shift){
       h('div',{className:'track',ariaHidden:'true'},b>a?h('div',{className:'span',style:`left:${a}%;width:${b-a}%`}):null,
         ...[...keys(l)].map(pos).filter(p=>p>=0&&p<=100).slice(0,150).map(p=>h('div',{className:'kf',style:`left:${p}%`}))),
       h('button',{className:'solo',ariaPressed:String(alone),ariaLabel:name+' 하나만 보기',title:'이 레이어 하나만 보기',onclick:()=>{solo=alone?null:here;refresh()}},'하나만')));
-    if(sel===pid)out.push(detail(l,comp));
+    if(sel===pid)out.push(detail(l,comp,i,here,name));
     if(kids&&open.has(pid))out.push(...rows(l.refId,depth+1,here,shift+(l.st||0)));
   });
   return out;
 }
-function detail(l,comp){
+function detail(l,comp,i,here,name){
   const k=l.ks||{},dl=h('dl');
   const add=(n,v)=>dl.append(h('dt',{},n),h('dd',{},v));
   const val=(p,u='')=>{if(!p)return null;if(p.a===1&&Array.isArray(p.k)){const t=p.k.map(x=>x.t).filter(Number.isFinite);return'키프레임 '+t.length+'개 ('+num(t[0])+'~'+num(t[t.length-1])+' 프레임)'}
     return[].concat(p.k).map(num).join(', ')+u};
   add('구간',num(l.ip)+'~'+num(l.op)+' 프레임');
+  const whole=cur.sites.fades.filter(x=>x.whole&&x.comp===comp&&x.i===i);
   if(l.parent!=null){const p=compLayers(cur.data,comp).find(x=>x.ind===l.parent);add('따라가는 레이어',p&&p.nm||'번호 '+l.parent)}
   const P=k.p&&k.p.s===true?[['위치 X',k.p.x],['위치 Y',k.p.y]]:[['위치',k.p]];
-  for(const[n,p,u]of[...P,['크기',k.s,'%'],['회전',k.r||k.rz,'°'],['불투명도',k.o,'%'],['기준점',k.a]]){const v=val(p,u);if(v!=null)add(n,v)}
+  for(const[n,p,u]of[...P,['크기',k.s,'%'],['회전',k.r||k.rz,'°'],...(whole.length?[]:[['불투명도',k.o,'%']]),['기준점',k.a]]){const v=val(p,u);if(v!=null)add(n,v)}
   if(l.masksProperties&&l.masksProperties.length)add('마스크',l.masksProperties.length+'개');
   if(l.ef&&l.ef.length)add('효과',l.ef.map(e=>e.nm||'이름 없음').join(', '));
-  return h('div',{className:'detail'},dl,h('div',{className:'tree'},tree('이 레이어의 원본',l)));
+  const by=new Map();cur.sites.filter(x=>x.comp===comp&&x.i===i).forEach(x=>{const c=x.read();by.has(c)?by.get(c).push(x):by.set(c,[x])});
+  return h('div',{className:'detail'},dl,whole.length?h('div',{className:'fade'},'레이어 전체 불투명도',pct(whole,name+' 전체 불투명도')):null,...[...by.values()].map(g=>colorRow(g,'이 레이어만 바뀌어요')),
+    [3,6,13].includes(l.ty)?null:h('div',{className:'row'},h('button',{onclick:()=>saveImage('png',here,name)},'이 레이어 PNG'),h('button',{onclick:()=>saveImage('svg',here,name)},'이 레이어 SVG')),h('div',{className:'tree'},tree('이 레이어의 원본',l)));
 }
 /* 큰 파일도 버티도록 펼칠 때만 안쪽을 만든다 */
 function tree(key,v,opened){
@@ -340,8 +462,9 @@ $('play').onclick=toggle;$('first').onclick=()=>step(0);$('last').onclick=()=>st
 $('seek').oninput=e=>step(+e.target.value);
 $('loop').onclick=e=>{const on=e.target.ariaPressed!=='true';e.target.ariaPressed=String(on);if(anim)anim.loop=on};
 $('speed').onchange=e=>anim&&anim.setSpeed(+e.target.value);$('bg').onchange=e=>$('stage').dataset.bg=e.target.value;
-document.querySelectorAll('[role=tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;$('body').scrollTop=0;render()});
-addEventListener('keydown',e=>{if($('work').hidden||e.target.closest('input,select,button,summary'))return;
+document.querySelectorAll('[role=tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;$('body').scrollTop=0;if(comparing){comparing=false;refresh()}else render()});
+addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&!e.shiftKey&&e.key==='z'&&cur&&cur.hist.length&&!/text|number/.test(e.target.type)){e.preventDefault();return undo()}
+  if($('work').hidden||e.target.closest('input,select,button,summary'))return;
   if(e.code==='Space'){e.preventDefault();toggle()}else if(e.key==='ArrowLeft')$('prev').click();else if(e.key==='ArrowRight')$('next').click()});
 addEventListener('dragover',e=>{e.preventDefault();$('drop').hidden=false});
 addEventListener('dragleave',e=>{if(!e.relatedTarget)$('drop').hidden=true});
